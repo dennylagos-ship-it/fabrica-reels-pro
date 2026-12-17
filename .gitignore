@@ -1,0 +1,10 @@
+node_modules/
+output/
+.hyperframes/
+src/.hyperframes/
+*.exe
+assets/music/*.mp3
+assets/music/.ultima_pista.txt
+__pycache__/
+*.pyc
+.env

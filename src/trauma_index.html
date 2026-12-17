@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>El Triángulo de la Muerte en Trauma</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background: #050811;
+      font-family: 'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    #root {
+      position: relative;
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background: #050811;
+    }
+    #bg-canvas {
+      position: absolute;
+      inset: 0;
+      width: 1080px;
+      height: 1920px;
+      z-index: 1;
+    }
+    /* Encabezado superior HUD */
+    #hud-header {
+      position: absolute;
+      top: 68px;
+      left: 52px;
+      right: 52px;
+      z-index: 10;
+    }
+    .hud-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 78px;
+      padding: 0 28px;
+      background: rgba(9, 14, 28, 0.92);
+      border: 2px solid rgba(239, 68, 68, 0.48);
+      border-radius: 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .hud-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #EF4444;
+    }
+    .hud-title {
+      color: #F1F5F9;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 1.4px;
+    }
+    .hud-time {
+      color: #F87171;
+      font-family: 'Consolas', monospace;
+      font-size: 24px;
+      font-weight: 700;
+    }
+    .hud-progress-track {
+      margin-top: 12px;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    #hud-progress-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #EF4444, #38BDF8, #10B981);
+      border-radius: 4px;
+    }
+    /* Área central delimitada entre top: 240px y bottom: 660px (1000x1020) */
+    #stage-area {
+      position: absolute;
+      top: 240px;
+      left: 40px;
+      right: 40px;
+      bottom: 660px;
+      z-index: 5;
+      overflow: hidden;
+      border-radius: 28px;
+    }
+    #stage-canvas {
+      width: 1000px;
+      height: 1020px;
+      display: block;
+    }
+    /* Subtítulos en zona segura media-baja */
+    #subtitle-container {
+      position: absolute;
+      bottom: 520px;
+      left: 54px;
+      right: 54px;
+      z-index: 20;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+    }
+    #subtitle-box {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.65);
+      padding: 8px 18px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      max-width: 940px;
+    }
+    .sub-word {
+      font-size: 46px;
+      font-weight: 900;
+      line-height: 1.25;
+      color: #E2E8F0;
+      text-shadow: 0 3px 8px rgba(0, 0, 0, 0.85);
+      transition: transform 0.08s ease, color 0.08s ease;
+    }
+    .sub-word.active {
+      color: #FFD60A;
+      transform: scale(1.08);
+    }
+    .sub-word.past {
+      color: #FFFFFF;
+    }
+  </style>
+</head>
+<body>
+  <div id="root" data-composition-id="root">
+    <canvas id="bg-canvas" width="1080" height="1920"></canvas>
+
+    <div id="hud-header">
+      <div class="hud-bar" id="hud-bar">
+        <div class="hud-left">
+          <div class="hud-dot" id="hud-dot"></div>
+          <div class="hud-title" id="hud-title">TRAUMA CRÍTICO · TRIÁDA LETAL</div>
+        </div>
+        <div class="hud-time" id="hud-time">0.0s</div>
+      </div>
+      <div class="hud-progress-track">
+        <div id="hud-progress-fill"></div>
+      </div>
+    </div>
+
+    <div id="stage-area">
+      <canvas id="stage-canvas" width="1000" height="1020"></canvas>
+    </div>
+
+    <div id="subtitle-container">
+      <div id="subtitle-box"></div>
+    </div>
+  </div>
+
+  <script>
+    const DURATION = 39.0;
+
+    // Timestamps reales de output/subs_trauma.json (corregidos en ortografía clínica)
+    const WORDS = [
+      { word: "En", start: 0.0, end: 0.28 },
+      { word: "un", start: 0.28, end: 0.42 },
+      { word: "trauma", start: 0.42, end: 0.62 },
+      { word: "grave,", start: 0.62, end: 1.0 },
+      { word: "la", start: 1.32, end: 1.4 },
+      { word: "hemorragia", start: 1.4, end: 1.82 },
+      { word: "activa", start: 1.82, end: 2.18 },
+      { word: "una", start: 2.18, end: 2.34 },
+      { word: "trampa", start: 2.34, end: 2.64 },
+      { word: "mortal:", start: 2.64, end: 3.02 },
+      { word: "el", start: 3.36, end: 3.48 },
+      { word: "Triángulo", start: 3.48, end: 3.9 },
+      { word: "de", start: 3.9, end: 4.02 },
+      { word: "la", start: 4.02, end: 4.14 },
+      { word: "Muerte.", start: 4.14, end: 4.42 },
+
+      { word: "Primero,", start: 5.18, end: 5.64 },
+      { word: "perder", start: 5.96, end: 6.2 },
+      { word: "sangre", start: 6.2, end: 6.52 },
+      { word: "caliente", start: 6.52, end: 6.94 },
+      { word: "desploma", start: 6.94, end: 7.4 },
+      { word: "la", start: 7.4, end: 7.54 },
+      { word: "temperatura", start: 7.54, end: 7.88 },
+      { word: "corporal", start: 7.88, end: 8.58 },
+      { word: "y", start: 8.58, end: 8.7 },
+      { word: "provoca", start: 8.7, end: 9.06 },
+      { word: "hipotermia.", start: 9.06, end: 9.58 },
+
+      { word: "Al", start: 10.42, end: 10.6 },
+      { word: "enfriarse,", start: 10.6, end: 11.0 },
+      { word: "los", start: 11.38, end: 11.48 },
+      { word: "factores", start: 11.48, end: 11.84 },
+      { word: "de", start: 11.84, end: 12.02 },
+      { word: "coagulación", start: 12.02, end: 12.46 },
+      { word: "se", start: 12.46, end: 12.64 },
+      { word: "paralizan;", start: 12.64, end: 13.16 },
+      { word: "la", start: 13.46, end: 13.58 },
+      { word: "sangre", start: 13.58, end: 13.84 },
+      { word: "no", start: 13.84, end: 14.04 },
+      { word: "forma", start: 14.04, end: 14.26 },
+      { word: "coágulos", start: 14.26, end: 14.74 },
+      { word: "y", start: 14.74, end: 14.96 },
+      { word: "sangras", start: 14.96, end: 15.3 },
+      { word: "aún", start: 15.3, end: 15.54 },
+      { word: "más.", start: 15.54, end: 15.82 },
+
+      { word: "Sin", start: 16.7, end: 16.94 },
+      { word: "glóbulos", start: 16.94, end: 17.36 },
+      { word: "rojos", start: 17.36, end: 17.58 },
+      { word: "suficientes,", start: 17.58, end: 18.16 },
+      { word: "los", start: 18.52, end: 18.62 },
+      { word: "tejidos", start: 18.62, end: 18.96 },
+      { word: "quedan", start: 18.96, end: 19.32 },
+      { word: "sin", start: 19.32, end: 19.5 },
+      { word: "oxígeno", start: 19.5, end: 20.0 },
+      { word: "y", start: 20.0, end: 20.08 },
+      { word: "disparan", start: 20.08, end: 20.5 },
+      { word: "ácido", start: 20.5, end: 20.76 },
+      { word: "láctico,", start: 20.76, end: 21.2 },
+      { word: "causando", start: 21.46, end: 21.88 },
+      { word: "acidosis.", start: 21.88, end: 22.4 },
+
+      { word: "Ese", start: 23.3, end: 23.5 },
+      { word: "ácido", start: 23.5, end: 23.8 },
+      { word: "debilita", start: 23.8, end: 24.24 },
+      { word: "el", start: 24.24, end: 24.34 },
+      { word: "corazón", start: 24.34, end: 24.64 },
+      { word: "y", start: 24.64, end: 24.8 },
+      { word: "bloquea", start: 24.8, end: 25.16 },
+      { word: "todavía", start: 25.16, end: 25.44 },
+      { word: "más", start: 25.44, end: 25.84 },
+      { word: "la", start: 25.84, end: 25.98 },
+      { word: "coagulación,", start: 25.98, end: 26.48 },
+      { word: "cerrando", start: 26.84, end: 27.14 },
+      { word: "el", start: 27.14, end: 27.32 },
+      { word: "ciclo", start: 27.32, end: 27.6 },
+      { word: "letal.", start: 27.6, end: 27.94 },
+
+      { word: "¿Cómo", start: 27.94, end: 28.92 },
+      { word: "se", start: 28.92, end: 29.1 },
+      { word: "rompe?", start: 29.1, end: 29.42 },
+      { word: "Torniquete", start: 30.14, end: 30.7 },
+      { word: "inmediato", start: 30.7, end: 31.16 },
+      { word: "para", start: 31.16, end: 31.38 },
+      { word: "frenar", start: 31.38, end: 31.74 },
+      { word: "la", start: 31.74, end: 31.84 },
+      { word: "fuga", start: 31.84, end: 32.12 },
+      { word: "y", start: 32.12, end: 32.22 },
+      { word: "control", start: 32.22, end: 32.54 },
+      { word: "térmico", start: 32.54, end: 32.94 },
+      { word: "activo", start: 32.94, end: 33.3 },
+      { word: "para", start: 33.3, end: 33.5 },
+      { word: "recalentar", start: 33.5, end: 34.0 },
+      { word: "al", start: 34.0, end: 34.16 },
+      { word: "paciente.", start: 34.16, end: 34.6 },
+
+      { word: "En", start: 35.34, end: 35.6 },
+      { word: "trauma,", start: 35.6, end: 35.9 },
+      { word: "cada", start: 36.24, end: 36.4 },
+      { word: "grado", start: 36.4, end: 36.72 },
+      { word: "y", start: 36.72, end: 36.82 },
+      { word: "cada", start: 36.82, end: 37.02 },
+      { word: "segundo", start: 37.02, end: 37.36 },
+      { word: "salvan", start: 37.36, end: 37.82 },
+      { word: "una", start: 37.82, end: 37.94 },
+      { word: "vida.", start: 37.94, end: 38.16 }
+    ];
+
+    const SUB_GROUPS = [];
+    for (let i = 0; i < WORDS.length; i += 4) {
+      const slice = WORDS.slice(i, i + 4);
+      const nextStart = i + 4 < WORDS.length ? WORDS[i + 4].start : DURATION;
+      SUB_GROUPS.push({
+        words: slice,
+        start: slice[0].start,
+        end: Math.min(nextStart - 0.02, slice[slice.length - 1].end + 0.45)
+      });
+    }
+
+    const bgCanvas = document.getElementById("bg-canvas");
+    const bgCtx = bgCanvas.getContext("2d");
+    const stageCanvas = document.getElementById("stage-canvas");
+    const ctx = stageCanvas.getContext("2d");
+
+    const hudBar = document.getElementById("hud-bar");
+    const hudDot = document.getElementById("hud-dot");
+    const hudTitle = document.getElementById("hud-title");
+    const hudTime = document.getElementById("hud-time");
+    const hudFill = document.getElementById("hud-progress-fill");
+    const subtitlesEl = document.getElementById("subtitle-box");
+
+    const clamp = (v, min = 0, max = 1) => Math.max(min, Math.min(max, v));
+    const lerp = (a, b, t) => a + (b - a) * clamp(t);
+    const invLerp = (a, b, v) => clamp((v - a) / (b - a));
+    const easeOut = (t) => 1 - Math.pow(1 - clamp(t), 3);
+    const easeInOut = (t) => {
+      const x = clamp(t);
+      return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    };
+
+    function roundRect(c, x, y, w, h, r) {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.lineTo(x + w - r, y);
+      c.quadraticCurveTo(x + w, y, x + w, y + r);
+      c.lineTo(x + w, y + h - r);
+      c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      c.lineTo(x + r, y + h);
+      c.quadraticCurveTo(x, y + h, x, y + h - r);
+      c.lineTo(x, y + r);
+      c.quadraticCurveTo(x, y, x + r, y);
+      c.closePath();
+    }
+
+    function drawArrow(c, x1, y1, x2, y2, progress, color, width = 6, dashed = false) {
+      if (progress <= 0.01) return;
+      const cx = lerp(x1, x2, progress);
+      const cy = lerp(y1, y2, progress);
+      const ang = Math.atan2(y2 - y1, x2 - x1);
+
+      c.save();
+      c.strokeStyle = color;
+      c.fillStyle = color;
+      c.lineWidth = width;
+      c.lineCap = "round";
+      if (dashed) c.setLineDash([14, 12]);
+      c.beginPath();
+      c.moveTo(x1, y1);
+      c.lineTo(cx, cy);
+      c.stroke();
+
+      c.setLineDash([]);
+      if (progress > 0.15) {
+        const head = 18;
+        c.beginPath();
+        c.moveTo(cx, cy);
+        c.lineTo(cx - head * Math.cos(ang - 0.45), cy - head * Math.sin(ang - 0.45));
+        c.lineTo(cx - head * Math.cos(ang + 0.45), cy - head * Math.sin(ang + 0.45));
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+    }
+
+    function renderBackground(t) {
+      const isRescue = t >= 27.94;
+      const rescueMix = easeInOut(invLerp(27.94, 30.0, t));
+
+      const grad = bgCtx.createLinearGradient(0, 0, 0, 1920);
+      if (!isRescue) {
+        grad.addColorStop(0, "#050914");
+        grad.addColorStop(0.5, "#110912");
+        grad.addColorStop(1, "#050914");
+      } else {
+        grad.addColorStop(0, "#040E18");
+        grad.addColorStop(0.5, "#061D22");
+        grad.addColorStop(1, "#040B14");
+      }
+      bgCtx.fillStyle = grad;
+      bgCtx.fillRect(0, 0, 1080, 1920);
+
+      bgCtx.save();
+      bgCtx.strokeStyle = isRescue
+        ? `rgba(16, 185, 129, ${0.07 + 0.04 * rescueMix})`
+        : "rgba(239, 68, 68, 0.065)";
+      bgCtx.lineWidth = 1;
+      for (let x = 0; x <= 1080; x += 60) {
+        bgCtx.beginPath();
+        bgCtx.moveTo(x, 0);
+        bgCtx.lineTo(x, 1920);
+        bgCtx.stroke();
+      }
+      for (let y = 0; y <= 1920; y += 60) {
+        bgCtx.beginPath();
+        bgCtx.moveTo(0, y);
+        bgCtx.lineTo(1080, y);
+        bgCtx.stroke();
+      }
+      bgCtx.restore();
+
+      bgCtx.save();
+      bgCtx.strokeStyle = isRescue ? "rgba(16, 185, 129, 0.55)" : "rgba(239, 68, 68, 0.5)";
+      bgCtx.lineWidth = 3;
+      bgCtx.beginPath();
+      const speed = isRescue ? 180 : 260;
+      const offset = (t * speed) % 240;
+      for (let x = 40; x <= 1040; x += 4) {
+        const local = ((x + offset) % 240) / 240;
+        let dy = 0;
+        if (local > 0.35 && local < 0.40) dy = -8;
+        else if (local >= 0.40 && local < 0.44) dy = 12;
+        else if (local >= 0.44 && local < 0.49) dy = isRescue ? -34 : -44;
+        else if (local >= 0.49 && local < 0.54) dy = 20;
+        else if (local >= 0.58 && local < 0.66) dy = -10;
+        const y = 200 + dy;
+        if (x === 40) bgCtx.moveTo(x, y);
+        else bgCtx.lineTo(x, y);
+      }
+      bgCtx.stroke();
+      bgCtx.restore();
+
+      for (let i = 0; i < 24; i++) {
+        const px = ((i * 197 + t * 18) % 1080);
+        const py = ((i * 313 + (isRescue ? -t * 32 : t * 26)) % 1920 + 1920) % 1920;
+        const r = 2.5 + (i % 4) * 1.3;
+        bgCtx.fillStyle = isRescue
+          ? "rgba(52, 211, 153, 0.25)"
+          : i % 2 === 0 ? "rgba(239, 68, 68, 0.26)" : "rgba(56, 189, 248, 0.2)";
+        bgCtx.beginPath();
+        bgCtx.arc(px, py, r, 0, Math.PI * 2);
+        bgCtx.fill();
+      }
+    }
+
+    function drawNodeCard(c, x, y, w, h, title, valueText, subText, accent, activeLevel, broken = false) {
+      c.save();
+      const scale = 1 + activeLevel * 0.05;
+      c.translate(x, y);
+      c.scale(scale, scale);
+
+      if (activeLevel > 0.1) {
+        c.shadowColor = accent;
+        c.shadowBlur = 32 * activeLevel;
+      }
+
+      roundRect(c, -w / 2, -h / 2, w, h, 24);
+      c.fillStyle = broken ? "rgba(6, 30, 26, 0.94)" : "rgba(10, 16, 32, 0.94)";
+      c.fill();
+      c.shadowBlur = 0;
+
+      c.lineWidth = 2.5 + activeLevel * 2.5;
+      c.strokeStyle = broken ? "#10B981" : accent;
+      c.stroke();
+
+      c.fillStyle = broken ? "#34D399" : accent;
+      c.font = "900 22px 'Segoe UI', sans-serif";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(title, 0, -h / 2 + 32);
+
+      c.fillStyle = "#F8FAFC";
+      c.font = "900 44px 'Consolas', 'Segoe UI', sans-serif";
+      c.fillText(valueText, 0, 8);
+
+      c.fillStyle = broken ? "#A7F3D0" : "#CBD5E1";
+      c.font = "700 20px 'Segoe UI', sans-serif";
+      c.fillText(subText, 0, h / 2 - 28);
+
+      c.restore();
+    }
+
+    function renderStage(t) {
+      ctx.clearRect(0, 0, 1000, 1020);
+
+      roundRect(ctx, 0, 0, 1000, 1020, 28);
+      ctx.fillStyle = "rgba(8, 13, 26, 0.88)";
+      ctx.fill();
+      ctx.strokeStyle = t >= 27.94 ? "rgba(16, 185, 129, 0.45)" : "rgba(239, 68, 68, 0.35)";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      let phaseTitle = "HEMORRAGIA GRAVE · ALERTA";
+      let phaseColor = "#EF4444";
+      if (t >= 5.18 && t < 10.42) {
+        phaseTitle = "1 · PÉRDIDA DE CALOR → HIPOTERMIA";
+        phaseColor = "#38BDF8";
+      } else if (t >= 10.42 && t < 16.70) {
+        phaseTitle = "2 · ENZIMAS CONGELADAS → COAGULOPATÍA";
+        phaseColor = "#F59E0B";
+      } else if (t >= 16.70 && t < 23.30) {
+        phaseTitle = "3 · SIN OXÍGENO → ACIDOSIS LÁCTICA";
+        phaseColor = "#A3E635";
+      } else if (t >= 23.30 && t < 27.94) {
+        phaseTitle = "CÍRCULO VICIOSO · FALLO CARDÍACO";
+        phaseColor = "#EF4444";
+      } else if (t >= 27.94 && t < 35.34) {
+        phaseTitle = "INTERVENCIÓN · ROMPER EL TRIÁNGULO";
+        phaseColor = "#10B981";
+      } else if (t >= 35.34) {
+        phaseTitle = "PACIENTE ESTABILIZADO";
+        phaseColor = "#10B981";
+      }
+
+      roundRect(ctx, 130, 28, 740, 58, 18);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+      ctx.fill();
+      ctx.strokeStyle = phaseColor;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.fillStyle = phaseColor;
+      ctx.font = "900 24px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(phaseTitle, 500, 58);
+
+      const topNode = { x: 500, y: 235 };
+      const rightNode = { x: 785, y: 660 };
+      const leftNode = { x: 215, y: 660 };
+
+      const triAppear = easeOut(invLerp(2.4, 3.6, t));
+      const hypoFocus = invLerp(5.18, 6.2, t) * (1 - invLerp(10.0, 10.8, t));
+      const coagFocus = invLerp(10.42, 11.4, t) * (1 - invLerp(16.2, 16.9, t));
+      const acidFocus = invLerp(16.70, 17.6, t) * (1 - invLerp(22.8, 23.5, t));
+      const cycleFocus = invLerp(23.30, 24.2, t) * (1 - invLerp(27.8, 28.5, t));
+
+      const tourniquetOn = easeOut(invLerp(30.14, 31.6, t));
+      const warmingOn = easeOut(invLerp(32.22, 34.0, t));
+      const stabilized = easeOut(invLerp(34.2, 35.6, t));
+
+      let tempVal = 37.0;
+      if (t >= 5.96 && t < 32.22) {
+        tempVal = lerp(37.0, 33.8, easeInOut(invLerp(5.96, 10.2, t)));
+      } else if (t >= 32.22) {
+        tempVal = lerp(33.8, 36.9, warmingOn);
+      }
+
+      let coagPct = 100;
+      if (t >= 10.42 && t < 23.30) {
+        coagPct = Math.round(lerp(100, 35, easeInOut(invLerp(10.42, 15.5, t))));
+      } else if (t >= 23.30 && t < 30.14) {
+        coagPct = Math.round(lerp(35, 18, easeInOut(invLerp(23.30, 26.8, t))));
+      } else if (t >= 30.14) {
+        coagPct = Math.round(lerp(18, 92, stabilized));
+      }
+
+      let phVal = 7.40;
+      if (t >= 16.70 && t < 30.14) {
+        phVal = lerp(7.40, 7.10, easeInOut(invLerp(16.70, 22.4, t)));
+      } else if (t >= 30.14) {
+        phVal = lerp(7.10, 7.37, stabilized);
+      }
+
+      if (triAppear > 0.05) {
+        ctx.save();
+        ctx.globalAlpha = triAppear;
+
+        const e1Prog = t < 10.42 ? 0.35 : easeOut(invLerp(10.42, 12.2, t));
+        if (warmingOn < 0.5) {
+          drawArrow(ctx, 595, 325, 725, 540, e1Prog, t >= 10.42 ? "#38BDF8" : "rgba(148,163,184,0.35)", 7);
+        } else {
+          drawArrow(ctx, 595, 325, 650, 415, 1, "#10B981", 6, true);
+          ctx.strokeStyle = "#10B981";
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(645, 405); ctx.lineTo(685, 445);
+          ctx.moveTo(685, 405); ctx.lineTo(645, 445);
+          ctx.stroke();
+        }
+
+        const e2Prog = t < 16.70 ? 0.35 : easeOut(invLerp(16.70, 18.5, t));
+        if (tourniquetOn < 0.5) {
+          drawArrow(ctx, 635, 660, 365, 660, e2Prog, t >= 16.70 ? "#F59E0B" : "rgba(148,163,184,0.35)", 7);
+        } else {
+          drawArrow(ctx, 635, 660, 535, 660, 1, "#10B981", 6, true);
+        }
+
+        const e3Prog = t < 23.30 ? 0.35 : easeOut(invLerp(23.30, 26.8, t));
+        if (stabilized < 0.5) {
+          drawArrow(ctx, 275, 540, 405, 325, e3Prog, t >= 23.30 ? "#EF4444" : "rgba(148,163,184,0.35)", 7);
+        } else {
+          drawArrow(ctx, 275, 540, 330, 450, 1, "#10B981", 6, true);
+        }
+
+        if (t >= 23.30 && t < 28.8) {
+          const p = (t * 0.9) % 3;
+          let px, py;
+          if (p < 1) {
+            px = lerp(topNode.x, rightNode.x, p);
+            py = lerp(topNode.y, rightNode.y, p);
+          } else if (p < 2) {
+            px = lerp(rightNode.x, leftNode.x, p - 1);
+            py = lerp(rightNode.y, leftNode.y, p - 1);
+          } else {
+            px = lerp(leftNode.x, topNode.x, p - 2);
+            py = lerp(leftNode.y, topNode.y, p - 2);
+          }
+          ctx.fillStyle = "#EF4444";
+          ctx.shadowColor = "#EF4444";
+          ctx.shadowBlur = 24;
+          ctx.beginPath();
+          ctx.arc(px, py, 14, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+        ctx.restore();
+      }
+
+      if (t < 5.2) {
+        const leak = easeOut(invLerp(0.4, 2.2, t));
+        ctx.save();
+        roundRect(ctx, 320, 440, 360, 170, 24);
+        ctx.fillStyle = "rgba(127, 29, 29, 0.35)";
+        ctx.fill();
+        ctx.strokeStyle = "#EF4444";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.fillStyle = "#FCA5A5";
+        ctx.font = "900 26px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("PÉRDIDA SANGUÍNEA ACTIVA", 500, 492);
+
+        for (let d = 0; d < 5; d++) {
+          const dy = ((t * 140 + d * 28) % 90);
+          ctx.fillStyle = "#EF4444";
+          ctx.beginPath();
+          ctx.arc(410 + d * 45, 520 + dy * 0.7, 9 * leak, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      } else if (t >= 23.30 && t < 28.4) {
+        const beat = 1 + 0.08 * Math.sin(t * 14);
+        ctx.save();
+        ctx.translate(500, 505);
+        ctx.scale(beat, beat);
+        ctx.fillStyle = "rgba(239, 68, 68, 0.22)";
+        ctx.beginPath();
+        ctx.arc(0, 0, 74, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#EF4444";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        ctx.fillStyle = "#F87171";
+        ctx.font = "900 22px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("GASTO CARDÍACO", 0, -10);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "900 30px 'Consolas', monospace";
+        ctx.fillText("COLAPSO", 0, 26);
+        ctx.restore();
+      } else if (t >= 28.4) {
+        ctx.save();
+        const cardIn = easeOut(invLerp(28.4, 29.8, t));
+        ctx.globalAlpha = cardIn;
+        roundRect(ctx, 325, 415, 350, 175, 22);
+        ctx.fillStyle = "rgba(6, 40, 34, 0.92)";
+        ctx.fill();
+        ctx.strokeStyle = "#10B981";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.fillStyle = "#34D399";
+        ctx.font = "900 22px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("PROTOCOLO DE RESCATE", 500, 452);
+
+        ctx.fillStyle = tourniquetOn > 0.3 ? "#F8FAFC" : "#64748B";
+        ctx.font = "800 22px 'Segoe UI', sans-serif";
+        ctx.fillText(tourniquetOn > 0.3 ? "✔ TORNIQUETE: FUGA FRENADA" : "○ TORNIQUETE: PENDIENTE", 500, 500);
+
+        ctx.fillStyle = warmingOn > 0.3 ? "#F8FAFC" : "#64748B";
+        ctx.fillText(warmingOn > 0.3 ? "✔ CALOR ACTIVO: 36.9 °C" : "○ CALOR ACTIVO: PENDIENTE", 500, 545);
+        ctx.restore();
+      }
+
+      if (triAppear > 0.05) {
+        ctx.save();
+        ctx.globalAlpha = triAppear;
+
+        drawNodeCard(
+          ctx,
+          topNode.x, topNode.y, 310, 165,
+          "HIPOTERMIA",
+          `${tempVal.toFixed(1)} °C`,
+          tempVal < 35.5 ? "SANGRE FRÍA · RIESGO" : "TEMPERATURA ESTABLE",
+          "#38BDF8",
+          Math.max(hypoFocus, cycleFocus * 0.7),
+          warmingOn > 0.7
+        );
+
+        drawNodeCard(
+          ctx,
+          rightNode.x, rightNode.y, 310, 165,
+          "COAGULOPATÍA",
+          `${coagPct}%`,
+          coagPct < 60 ? "SIN COÁGULOS · SANGRADO" : "COAGULACIÓN ACTIVA",
+          "#F59E0B",
+          Math.max(coagFocus, cycleFocus * 0.8),
+          stabilized > 0.7
+        );
+
+        drawNodeCard(
+          ctx,
+          leftNode.x, leftNode.y, 310, 165,
+          "ACIDOSIS",
+          `pH ${phVal.toFixed(2)}`,
+          phVal < 7.25 ? "ÁCIDO LÁCTICO ALTO" : "PERFUSIÓN RECUPERADA",
+          "#A3E635",
+          Math.max(acidFocus, cycleFocus * 0.8),
+          stabilized > 0.7
+        );
+
+        ctx.restore();
+      }
+
+      roundRect(ctx, 60, 790, 880, 185, 22);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+      ctx.fill();
+      ctx.strokeStyle = phaseColor;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      if (t < 5.18) {
+        ctx.fillStyle = "#FCA5A5";
+        ctx.font = "900 30px 'Segoe UI', sans-serif";
+        ctx.fillText("LA HEMORRAGIA DISPARA 3 FALLOS EN CASCADA", 500, 855);
+        ctx.fillStyle = "#E2E8F0";
+        ctx.font = "700 24px 'Segoe UI', sans-serif";
+        ctx.fillText("Cada vértice empeora a los otros dos en segundos", 500, 912);
+      } else if (t < 10.42) {
+        ctx.fillStyle = "#38BDF8";
+        ctx.font = "900 30px 'Segoe UI', sans-serif";
+        ctx.fillText("1. PÉRDIDA DE SANGRE = PÉRDIDA DE CALOR", 500, 855);
+        ctx.fillStyle = "#E2E8F0";
+        ctx.font = "700 24px 'Segoe UI', sans-serif";
+        ctx.fillText("Baja de 35 °C → metabolismo y defensa térmica caen", 500, 912);
+      } else if (t < 16.70) {
+        ctx.fillStyle = "#F59E0B";
+        ctx.font = "900 30px 'Segoe UI', sans-serif";
+        ctx.fillText("2. EL FRÍO PARALIZA LA COAGULACIÓN", 500, 855);
+        ctx.fillStyle = "#E2E8F0";
+        ctx.font = "700 24px 'Segoe UI', sans-serif";
+        ctx.fillText("Enzimas lentas → sin fibrina → hemorragia imparable", 500, 912);
+      } else if (t < 23.30) {
+        ctx.fillStyle = "#A3E635";
+        ctx.font = "900 30px 'Segoe UI', sans-serif";
+        ctx.fillText("3. HIPOXIA → ÁCIDO LÁCTICO → ACIDOSIS", 500, 855);
+        ctx.fillStyle = "#E2E8F0";
+        ctx.font = "700 24px 'Segoe UI', sans-serif";
+        ctx.fillText("Sin glóbulos rojos el pH cae por debajo de 7.20", 500, 912);
+      } else if (t < 27.94) {
+        ctx.fillStyle = "#EF4444";
+        ctx.font = "900 30px 'Segoe UI', sans-serif";
+        ctx.fillText("EL ÁCIDO BLOQUEA AÚN MÁS LOS COÁGULOS", 500, 855);
+        ctx.fillStyle = "#E2E8F0";
+        ctx.font = "700 24px 'Segoe UI', sans-serif";
+        ctx.fillText("Miocardio débil + sangre líquida = ciclo mortal", 500, 912);
+      } else if (t < 35.34) {
+        ctx.fillStyle = "#10B981";
+        ctx.font = "900 30px 'Segoe UI', sans-serif";
+        ctx.fillText("TORNIQUETE + CONTROL TÉRMICO ACTIVO", 500, 855);
+        ctx.fillStyle = "#E2E8F0";
+        ctx.font = "700 24px 'Segoe UI', sans-serif";
+        ctx.fillText("Frenar la fuga y recalentar rompe la tríada letal", 500, 912);
+      } else {
+        ctx.fillStyle = "#FFD60A";
+        ctx.font = "900 32px 'Segoe UI', sans-serif";
+        ctx.fillText("CADA GRADO Y CADA SEGUNDO SALVAN UNA VIDA", 500, 862);
+        ctx.fillStyle = "#A7F3D0";
+        ctx.font = "700 24px 'Segoe UI', sans-serif";
+        ctx.fillText("Controla el sangrado · Mantén la temperatura", 500, 918);
+      }
+    }
+
+    let lastGroupIdx = -1;
+    function renderSubtitlesDOM(t) {
+      let activeIdx = -1;
+      for (let i = 0; i < SUB_GROUPS.length; i++) {
+        if (t >= SUB_GROUPS[i].start && t <= SUB_GROUPS[i].end) {
+          activeIdx = i;
+          break;
+        }
+      }
+
+      if (activeIdx !== lastGroupIdx) {
+        lastGroupIdx = activeIdx;
+        subtitlesEl.innerHTML = "";
+        if (activeIdx === -1) {
+          subtitlesEl.style.display = "none";
+          return;
+        } else {
+          subtitlesEl.style.display = "flex";
+          const group = SUB_GROUPS[activeIdx];
+          for (let i = 0; i < group.words.length; i++) {
+            const span = document.createElement("span");
+            span.className = "sub-word";
+            span.textContent = group.words[i].word;
+            subtitlesEl.appendChild(span);
+          }
+        }
+      }
+
+      if (activeIdx === -1) return;
+      const group = SUB_GROUPS[activeIdx];
+      const spans = subtitlesEl.children;
+      for (let i = 0; i < group.words.length; i++) {
+        const wObj = group.words[i];
+        const span = spans[i];
+        if (!span) continue;
+        const isActive = t >= wObj.start && t <= wObj.end + 0.08;
+        const isPast = t > wObj.end + 0.08;
+        span.className = isActive ? "sub-word active" : isPast ? "sub-word past" : "sub-word";
+      }
+    }
+
+    function renderFrame(t) {
+      renderBackground(t);
+      renderStage(t);
+
+      const isRescue = t >= 27.94;
+      hudTime.textContent = `${t.toFixed(1)}s`;
+      hudTime.style.color = isRescue ? "#34D399" : "#F87171";
+      hudDot.style.background = isRescue ? "#10B981" : "#EF4444";
+      hudBar.style.borderColor = isRescue ? "rgba(16, 185, 129, 0.55)" : "rgba(239, 68, 68, 0.48)";
+      hudTitle.textContent =
+        t < 5.18 ? "TRIÁNGULO DE LA MUERTE · ALERTA" :
+        t < 10.42 ? "VÉRTICE 1 · HIPOTERMIA" :
+        t < 16.70 ? "VÉRTICE 2 · COAGULOPATÍA" :
+        t < 23.30 ? "VÉRTICE 3 · ACIDOSIS LÁCTICA" :
+        t < 27.94 ? "CICLO LETAL CERRADO" :
+        "RESCATE · ROMPIENDO EL CICLO";
+      hudFill.style.width = `${clamp(t / DURATION) * 100}%`;
+      hudDot.style.opacity = String(0.45 + 0.55 * Math.sin(t * 6));
+
+      renderSubtitlesDOM(t);
+    }
+
+    let currentTime = 0;
+    const timelineAdapter = {
+      duration: () => DURATION,
+      totalDuration: () => DURATION,
+      time: (t) => {
+        if (t === undefined) return currentTime;
+        currentTime = t;
+        renderFrame(t);
+        return timelineAdapter;
+      },
+      totalTime: (t) => {
+        if (t === undefined) return currentTime;
+        currentTime = t;
+        renderFrame(t);
+        return timelineAdapter;
+      },
+      seek: (t) => {
+        currentTime = t;
+        renderFrame(t);
+        return timelineAdapter;
+      },
+      progress: (p) => {
+        if (p === undefined) return currentTime / DURATION;
+        currentTime = p * DURATION;
+        renderFrame(currentTime);
+        return timelineAdapter;
+      },
+      pause: () => timelineAdapter,
+      paused: () => true,
+      play: () => timelineAdapter,
+      getChildren: () => [],
+      globalTime: (t) => (t === undefined ? currentTime : t)
+    };
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["root"] = timelineAdapter;
+
+    renderFrame(0);
+  </script>
+</body>
+</html>

@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920, initial-scale=1.0" />
+<title>Ingestión de Cáusticos - Protocolo Toxicología</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1080px;
+    height: 1920px;
+    overflow: hidden;
+    background: #04070f;
+    font-family: 'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif;
+    color: #f8fafc;
+  }
+  #root {
+    position: relative;
+    width: 1080px;
+    height: 1920px;
+    overflow: hidden;
+    background: radial-gradient(circle at 42% 40%, #22131d 0%, #070b16 62%, #03050b 100%);
+  }
+
+  .bg-grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(239, 68, 68, 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(239, 68, 68, 0.045) 1px, transparent 1px);
+    background-size: 54px 54px;
+    pointer-events: none;
+  }
+  .bg-vignette {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 45% 45%, transparent 40%, rgba(2, 4, 10, 0.82) 100%);
+    pointer-events: none;
+  }
+  .red-glow {
+    position: absolute;
+    left: 42%;
+    top: 42%;
+    width: 880px;
+    height: 880px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(239, 68, 68, 0.36) 0%, rgba(220, 38, 38, 0.12) 48%, transparent 74%);
+    pointer-events: none;
+    opacity: 0;
+  }
+  .green-glow {
+    position: absolute;
+    left: 42%;
+    top: 44%;
+    width: 860px;
+    height: 860px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(34, 197, 94, 0.28) 0%, rgba(56, 189, 248, 0.12) 50%, transparent 74%);
+    pointer-events: none;
+    opacity: 0;
+  }
+  #particles {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  /* FASE 0: HOOK LIMPIO (0 - 6.76s; primeros 2.5s sin cajas ni listas) */
+  #hook-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 195px 168px 540px 52px;
+    text-align: center;
+  }
+  .hook-icon-wrap {
+    position: relative;
+    width: 440px;
+    height: 400px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 24px;
+  }
+  .hook-title {
+    font-size: 62px;
+    font-weight: 950;
+    line-height: 1.08;
+    letter-spacing: -1px;
+    color: #ffffff;
+    text-shadow: 0 10px 30px rgba(0, 0, 0, 0.95);
+    text-transform: uppercase;
+  }
+  .hook-title .warn-red {
+    display: block;
+    color: #ff4d4f;
+    font-size: 64px;
+    margin-top: 8px;
+    text-shadow: 0 0 34px rgba(239, 68, 68, 0.72);
+  }
+  .hook-sub {
+    margin-top: 18px;
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    color: #fbbf24;
+    text-transform: uppercase;
+    opacity: 0;
+  }
+
+  /* HUD SUPERIOR (top >= 180px, right >= 160px) */
+  #top-hud {
+    position: absolute;
+    top: 186px;
+    left: 48px;
+    right: 168px;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    opacity: 0;
+  }
+  .hud-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 20px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.88);
+    border: 2px solid rgba(239, 68, 68, 0.55);
+    color: #fecaca;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+  }
+  .hud-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #ef4444;
+    box-shadow: 0 0 12px #ef4444;
+  }
+  .hud-step-bars {
+    display: flex;
+    gap: 8px;
+    flex: 1;
+    max-width: 240px;
+  }
+  .hud-bar {
+    height: 8px;
+    flex: 1;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.25);
+    overflow: hidden;
+  }
+  .hud-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #ef4444, #4ade80);
+    border-radius: 999px;
+  }
+
+  /* AREA CENTRAL DELIMITADA: top 252px a bottom 660px, left 48px, right 168px */
+  #stage-area {
+    position: absolute;
+    top: 252px;
+    bottom: 660px;
+    left: 48px;
+    right: 168px;
+    z-index: 20;
+  }
+
+  /* TRANSICION */
+  #intro-gate {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    opacity: 0;
+  }
+  .gate-card {
+    width: 100%;
+    padding: 40px 32px;
+    border-radius: 32px;
+    background: rgba(15, 23, 42, 0.9);
+    border: 2.5px solid rgba(239, 68, 68, 0.55);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  }
+  .gate-kicker {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: 3px;
+    color: #fbbf24;
+    text-transform: uppercase;
+    margin-bottom: 18px;
+  }
+  .gate-main {
+    font-size: 52px;
+    font-weight: 950;
+    line-height: 1.08;
+    color: #ffffff;
+    margin-bottom: 24px;
+  }
+  .gate-main span {
+    color: #ff4d4f;
+    display: block;
+    margin-top: 8px;
+  }
+  .gate-badges {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .gate-badge {
+    padding: 12px 20px;
+    border-radius: 16px;
+    background: rgba(239, 68, 68, 0.16);
+    border: 2px solid rgba(239, 68, 68, 0.55);
+    color: #fecaca;
+    font-size: 26px;
+    font-weight: 800;
+  }
+
+  /* TARJETAS */
+  .step-card {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 28px 30px;
+    border-radius: 32px;
+    background: rgba(12, 19, 36, 0.92);
+    border: 2.5px solid rgba(239, 68, 68, 0.55);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    opacity: 0;
+  }
+  .step-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .step-num {
+    width: 60px;
+    height: 60px;
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+    font-weight: 950;
+    background: linear-gradient(135deg, #dc2626, #ef4444);
+    color: #ffffff;
+    flex-shrink: 0;
+  }
+  .step-title {
+    font-size: 32px;
+    font-weight: 950;
+    line-height: 1.12;
+    color: #fecaca;
+    text-transform: uppercase;
+  }
+  .step-diagram {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 8px 0;
+  }
+  .step-points {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .point-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    border-radius: 16px;
+    background: rgba(30, 41, 59, 0.8);
+    border-left: 6px solid #ef4444;
+    font-size: 26px;
+    font-weight: 700;
+    color: #e2e8f0;
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  .point-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #ef4444;
+    flex-shrink: 0;
+  }
+
+  /* CIERRE: SELLO CIAN/VERDE CONDUCTA CORRECTA */
+  #summary-card {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 20px;
+    padding: 32px;
+    border-radius: 32px;
+    background: rgba(12, 19, 36, 0.94);
+    border: 2.5px solid rgba(74, 222, 128, 0.6);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    opacity: 0;
+  }
+  .sum-title {
+    font-size: 36px;
+    font-weight: 950;
+    text-align: center;
+    color: #4ade80;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+  }
+  .sum-row {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 20px 22px;
+    border-radius: 20px;
+    background: rgba(30, 41, 59, 0.85);
+    border: 1.5px solid rgba(56, 189, 248, 0.35);
+    font-size: 29px;
+    font-weight: 800;
+    color: #ffffff;
+    opacity: 0;
+  }
+  .sum-badge {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    font-weight: 950;
+    background: linear-gradient(135deg, #16a34a, #0284c7);
+    color: #ffffff;
+    flex-shrink: 0;
+  }
+
+  /* SUBTITULOS EN ZONA SEGURA: bottom 520px, right 160px libre, gap 14px */
+  #subtitle-wrap {
+    position: absolute;
+    bottom: 520px;
+    left: 48px;
+    right: 168px;
+    z-index: 50;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+  }
+  #subtitle-box {
+    display: none;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    background: rgba(0, 0, 0, 0.65);
+    padding: 8px 18px;
+    border-radius: 12px;
+    max-width: 100%;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+  .sub-word {
+    font-size: 38px;
+    font-weight: 900;
+    line-height: 1.18;
+    color: #e2e8f0;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  }
+  .sub-word.active {
+    color: #fbbf24;
+    transform: scale(1.06);
+  }
+
+  /* BANNER CTA ULTIMOS 4 SEGUNDOS */
+  #cta-banner {
+    position: absolute;
+    bottom: 390px;
+    left: 48px;
+    right: 168px;
+    z-index: 45;
+    display: flex;
+    justify-content: center;
+    opacity: 0;
+  }
+  .cta-pill {
+    padding: 14px 32px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.88);
+    border: 2px solid rgba(56, 189, 248, 0.65);
+    color: #f8fafc;
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="root">
+  <div class="bg-grid"></div>
+  <div class="red-glow" id="red-glow"></div>
+  <div class="green-glow" id="green-glow"></div>
+  <canvas id="particles" width="1080" height="1920"></canvas>
+  <div class="bg-vignette"></div>
+
+  <!-- FASE 0: HOOK LIMPIO (0 - 6.76s) -->
+  <div id="hook-layer">
+    <div class="hook-icon-wrap">
+      <svg viewBox="0 0 420 380" width="420" height="380">
+        <!-- Triangulo de peligro corrosivo -->
+        <polygon id="chem-tri" points="210,32 386,336 34,336" fill="rgba(239,68,68,0.16)" stroke="#ef4444" stroke-width="12" stroke-linejoin="round"/>
+        <!-- Matraz / gota corrosiva interior -->
+        <path d="M185 135 L235 135 L235 185 L270 265 C275 280 264 295 248 295 L172 295 C156 295 145 280 150 265 L185 185 Z" fill="rgba(239,68,68,0.55)" stroke="#fecaca" stroke-width="6" stroke-linejoin="round"/>
+        <!-- Simbolo de exclamacion -->
+        <text x="210" y="268" text-anchor="middle" fill="#ffffff" font-size="64" font-weight="950">!</text>
+      </svg>
+    </div>
+    <div class="hook-title">
+      CLORO O ÁCIDO =
+      <span class="warn-red">NO VOMITES NI DES LECHE</span>
+    </div>
+    <div class="hook-sub" id="hook-sub">QUEMA EL ESÓFAGO DOS VECES</div>
+  </div>
+
+  <!-- HUD SUPERIOR -->
+  <div id="top-hud">
+    <div class="hud-pill">
+      <div class="hud-dot"></div>
+      <span>TOXICOLOGÍA • CÁUSTICOS</span>
+    </div>
+    <div class="hud-step-bars">
+      <div class="hud-bar"><div class="hud-bar-fill" id="bar-1"></div></div>
+      <div class="hud-bar"><div class="hud-bar-fill" id="bar-2"></div></div>
+      <div class="hud-bar"><div class="hud-bar-fill" id="bar-3"></div></div>
+    </div>
+  </div>
+
+  <!-- AREA CENTRAL -->
+  <div id="stage-area">
+    <!-- TRANSICION 6.76s - 12.96s -->
+    <div id="intro-gate">
+      <div class="gate-card">
+        <div class="gate-kicker">INGESTIÓN DE CORROSIVOS</div>
+        <div class="gate-main">
+          3 ERRORES QUE
+          <span>AGRAVAN EL DAÑO</span>
+        </div>
+        <div class="gate-badges">
+          <div class="gate-badge">CLORO</div>
+          <div class="gate-badge">ÁCIDOS</div>
+          <div class="gate-badge">DESTAPACAÑERÍAS</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CARD 1: PROHIBIDO VOMITO (12.96s - 19.24s) -->
+    <div class="step-card" id="card-1">
+      <div class="step-header">
+        <div class="step-num">✕</div>
+        <div class="step-title">PROHIBIDO VÓMITO</div>
+      </div>
+      <div class="step-diagram">
+        <svg viewBox="0 0 600 280" width="560" height="260">
+          <!-- Esofago -->
+          <rect x="255" y="30" width="90" height="220" rx="28" fill="rgba(239,68,68,0.16)" stroke="#ef4444" stroke-width="6"/>
+          <!-- Flecha subiendo (doble quemadura) -->
+          <path d="M300 220 L300 72" stroke="#fbbf24" stroke-width="10" stroke-linecap="round"/>
+          <path d="M276 96 L300 68 L324 96" fill="none" stroke="#fbbf24" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="455" y="140" text-anchor="middle" fill="#fca5a5" font-size="30" font-weight="950">2× QUEMADURA</text>
+          <text x="455" y="176" text-anchor="middle" fill="#fecaca" font-size="22" font-weight="800">ESÓFAGO Y VÍA AÉREA</text>
+        </svg>
+      </div>
+      <div class="step-points">
+        <div class="point-row" id="c1-p1"><div class="point-dot"></div><span>El químico vuelve a subir por el esófago</span></div>
+        <div class="point-row" id="c1-p2"><div class="point-dot"></div><span>Duplica quemaduras y riesgo de perforación</span></div>
+      </div>
+    </div>
+
+    <!-- CARD 2: PROHIBIDO LECHE O NEUTRALIZAR (19.24s - 25.70s) -->
+    <div class="step-card" id="card-2">
+      <div class="step-header">
+        <div class="step-num">✕</div>
+        <div class="step-title">PROHIBIDO LECHE O NEUTRALIZAR</div>
+      </div>
+      <div class="step-diagram">
+        <svg viewBox="0 0 600 280" width="560" height="260">
+          <!-- Vaso leche/bicarbonato -->
+          <rect x="90" y="75" width="90" height="125" rx="14" fill="rgba(248,250,252,0.16)" stroke="#cbd5e1" stroke-width="6"/>
+          <text x="135" y="232" text-anchor="middle" fill="#cbd5e1" font-size="22" font-weight="800">LECHE / VINAGRE</text>
+          <!-- Signo + -->
+          <text x="235" y="152" text-anchor="middle" fill="#fbbf24" font-size="48" font-weight="950">+</text>
+          <!-- Reaccion termica calor -->
+          <circle cx="385" cy="138" r="82" fill="rgba(239,68,68,0.22)" stroke="#ef4444" stroke-width="7"/>
+          <text x="385" y="132" text-anchor="middle" fill="#fbbf24" font-size="34" font-weight="950">CALOR</text>
+          <text x="385" y="168" text-anchor="middle" fill="#fca5a5" font-size="24" font-weight="800">DESTRUYE TEJIDO</text>
+        </svg>
+      </div>
+      <div class="step-points">
+        <div class="point-row" id="c2-p1"><div class="point-dot"></div><span>Nada de leche, vinagre ni bicarbonato</span></div>
+        <div class="point-row" id="c2-p2"><div class="point-dot"></div><span>Reacción térmica libera calor y quema más</span></div>
+      </div>
+    </div>
+
+    <!-- CARD 3: PROHIBIDO CARBON ACTIVADO (25.70s - 31.44s) -->
+    <div class="step-card" id="card-3">
+      <div class="step-header">
+        <div class="step-num">✕</div>
+        <div class="step-title">PROHIBIDO CARBÓN ACTIVADO</div>
+      </div>
+      <div class="step-diagram">
+        <svg viewBox="0 0 600 280" width="560" height="260">
+          <!-- Carbon activado tachado -->
+          <circle cx="195" cy="140" r="82" fill="rgba(148,163,184,0.14)" stroke="#ef4444" stroke-width="7"/>
+          <text x="195" y="135" text-anchor="middle" fill="#e2e8f0" font-size="26" font-weight="900">CARBÓN</text>
+          <text x="195" y="168" text-anchor="middle" fill="#e2e8f0" font-size="26" font-weight="900">ACTIVADO</text>
+          <line x1="138" y1="82" x2="252" y2="198" stroke="#ef4444" stroke-width="10" stroke-linecap="round"/>
+          <!-- Impacto endoscopia -->
+          <text x="435" y="132" text-anchor="middle" fill="#fca5a5" font-size="28" font-weight="950">NO ADSORBE</text>
+          <text x="435" y="168" text-anchor="middle" fill="#fbbf24" font-size="24" font-weight="800">ESTORBA ENDOSCOPIA</text>
+        </svg>
+      </div>
+      <div class="step-points">
+        <div class="point-row" id="c3-p1"><div class="point-dot"></div><span>No adsorbe sustancias cáusticas</span></div>
+        <div class="point-row" id="c3-p2"><div class="point-dot"></div><span>Impide ver lesiones en endoscopia urgente</span></div>
+      </div>
+    </div>
+
+    <!-- CIERRE SELLO CIAN/VERDE (31.44s - 45.80s) -->
+    <div id="summary-card">
+      <div class="sum-title">LLEVAR ENVASE + VIGILAR VÍA AÉREA</div>
+      <div class="sum-row" id="sum-1">
+        <div class="sum-badge">1</div>
+        <span>Lleva el envase para identificar el químico</span>
+      </div>
+      <div class="sum-row" id="sum-2">
+        <div class="sum-badge">2</div>
+        <span>Vigila vía aérea por riesgo de edema</span>
+      </div>
+      <div class="sum-row" id="sum-3">
+        <div class="sum-badge">3</div>
+        <span>Traslado inmediato a urgencias</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- CTA ULTIMOS 4 SEGUNDOS -->
+  <div id="cta-banner">
+    <div class="cta-pill">Guardar • Compartir • Suscribirse</div>
+  </div>
+
+  <!-- SUBTITULOS EN ZONA SEGURA -->
+  <div id="subtitle-wrap">
+    <div id="subtitle-box"></div>
+  </div>
+</div>
+
+<script>
+  const TOTAL_DURATION = 45.80;
+  const WORDS = [
+  {
+    "word": "Provocar",
+    "start": 0.0,
+    "end": 0.5
+  },
+  {
+    "word": "el",
+    "start": 0.5,
+    "end": 0.64
+  },
+  {
+    "word": "vómito",
+    "start": 0.64,
+    "end": 1.04
+  },
+  {
+    "word": "o",
+    "start": 1.04,
+    "end": 1.2
+  },
+  {
+    "word": "darle",
+    "start": 1.2,
+    "end": 1.36
+  },
+  {
+    "word": "leche",
+    "start": 1.36,
+    "end": 1.72
+  },
+  {
+    "word": "a",
+    "start": 1.72,
+    "end": 1.88
+  },
+  {
+    "word": "alguien",
+    "start": 1.88,
+    "end": 2.08
+  },
+  {
+    "word": "que",
+    "start": 2.08,
+    "end": 2.26
+  },
+  {
+    "word": "tomó",
+    "start": 2.26,
+    "end": 2.5
+  },
+  {
+    "word": "cloro",
+    "start": 2.5,
+    "end": 2.78
+  },
+  {
+    "word": "o",
+    "start": 2.78,
+    "end": 3.02
+  },
+  {
+    "word": "soda",
+    "start": 3.02,
+    "end": 3.18
+  },
+  {
+    "word": "cáustica",
+    "start": 3.18,
+    "end": 3.64
+  },
+  {
+    "word": "quema",
+    "start": 3.64,
+    "end": 3.9
+  },
+  {
+    "word": "su",
+    "start": 3.9,
+    "end": 4.06
+  },
+  {
+    "word": "esófago",
+    "start": 4.06,
+    "end": 4.44
+  },
+  {
+    "word": "por",
+    "start": 4.44,
+    "end": 4.68
+  },
+  {
+    "word": "segunda",
+    "start": 4.68,
+    "end": 4.94
+  },
+  {
+    "word": "vez",
+    "start": 4.94,
+    "end": 5.2
+  },
+  {
+    "word": "y",
+    "start": 5.2,
+    "end": 5.42
+  },
+  {
+    "word": "puede",
+    "start": 5.42,
+    "end": 5.62
+  },
+  {
+    "word": "perforarlo.",
+    "start": 5.62,
+    "end": 6.2
+  },
+  {
+    "word": "Ante",
+    "start": 6.76,
+    "end": 7.26
+  },
+  {
+    "word": "una",
+    "start": 7.26,
+    "end": 7.4
+  },
+  {
+    "word": "ingestión",
+    "start": 7.4,
+    "end": 7.84
+  },
+  {
+    "word": "de",
+    "start": 7.84,
+    "end": 7.94
+  },
+  {
+    "word": "corrosivos",
+    "start": 7.94,
+    "end": 8.36
+  },
+  {
+    "word": "como",
+    "start": 8.36,
+    "end": 8.62
+  },
+  {
+    "word": "cloro,",
+    "start": 8.62,
+    "end": 8.94
+  },
+  {
+    "word": "ácidos",
+    "start": 9.3,
+    "end": 9.52
+  },
+  {
+    "word": "o",
+    "start": 9.52,
+    "end": 9.74
+  },
+  {
+    "word": "destapacañerías,",
+    "start": 9.74,
+    "end": 10.52
+  },
+  {
+    "word": "tres",
+    "start": 10.88,
+    "end": 10.98
+  },
+  {
+    "word": "errores",
+    "start": 10.98,
+    "end": 11.42
+  },
+  {
+    "word": "agravan",
+    "start": 11.42,
+    "end": 11.8
+  },
+  {
+    "word": "el",
+    "start": 11.8,
+    "end": 11.96
+  },
+  {
+    "word": "daño.",
+    "start": 11.96,
+    "end": 12.22
+  },
+  {
+    "word": "Primero,",
+    "start": 12.96,
+    "end": 13.42
+  },
+  {
+    "word": "prohibido",
+    "start": 13.84,
+    "end": 14.14
+  },
+  {
+    "word": "inducir",
+    "start": 14.14,
+    "end": 14.36
+  },
+  {
+    "word": "el",
+    "start": 14.36,
+    "end": 14.52
+  },
+  {
+    "word": "vómito,",
+    "start": 14.52,
+    "end": 14.98
+  },
+  {
+    "word": "el",
+    "start": 15.22,
+    "end": 15.34
+  },
+  {
+    "word": "químico",
+    "start": 15.34,
+    "end": 15.68
+  },
+  {
+    "word": "sube",
+    "start": 15.68,
+    "end": 15.96
+  },
+  {
+    "word": "y",
+    "start": 15.96,
+    "end": 16.08
+  },
+  {
+    "word": "duplica",
+    "start": 16.08,
+    "end": 16.4
+  },
+  {
+    "word": "las",
+    "start": 16.4,
+    "end": 16.56
+  },
+  {
+    "word": "quemaduras",
+    "start": 16.56,
+    "end": 16.96
+  },
+  {
+    "word": "en",
+    "start": 16.96,
+    "end": 17.2
+  },
+  {
+    "word": "esófago",
+    "start": 17.2,
+    "end": 17.6
+  },
+  {
+    "word": "y",
+    "start": 17.6,
+    "end": 17.88
+  },
+  {
+    "word": "vía",
+    "start": 17.88,
+    "end": 18.12
+  },
+  {
+    "word": "aérea.",
+    "start": 18.12,
+    "end": 18.44
+  },
+  {
+    "word": "Segundo,",
+    "start": 19.24,
+    "end": 19.78
+  },
+  {
+    "word": "prohibido",
+    "start": 20.18,
+    "end": 20.56
+  },
+  {
+    "word": "dar",
+    "start": 20.56,
+    "end": 20.68
+  },
+  {
+    "word": "leche,",
+    "start": 20.68,
+    "end": 20.96
+  },
+  {
+    "word": "vinagre",
+    "start": 21.32,
+    "end": 21.64
+  },
+  {
+    "word": "o",
+    "start": 21.64,
+    "end": 21.78
+  },
+  {
+    "word": "bicarbonato,",
+    "start": 21.78,
+    "end": 22.34
+  },
+  {
+    "word": "neutralizarlo",
+    "start": 22.66,
+    "end": 23.32
+  },
+  {
+    "word": "genera",
+    "start": 23.32,
+    "end": 23.68
+  },
+  {
+    "word": "calor",
+    "start": 23.68,
+    "end": 23.92
+  },
+  {
+    "word": "y",
+    "start": 23.92,
+    "end": 24.06
+  },
+  {
+    "word": "destruye",
+    "start": 24.06,
+    "end": 24.5
+  },
+  {
+    "word": "el",
+    "start": 24.5,
+    "end": 24.6
+  },
+  {
+    "word": "tejido.",
+    "start": 24.6,
+    "end": 24.96
+  },
+  {
+    "word": "Tercero,",
+    "start": 25.7,
+    "end": 26.32
+  },
+  {
+    "word": "prohibido",
+    "start": 26.56,
+    "end": 26.9
+  },
+  {
+    "word": "carbón",
+    "start": 26.9,
+    "end": 27.26
+  },
+  {
+    "word": "activado,",
+    "start": 27.26,
+    "end": 27.72
+  },
+  {
+    "word": "adsorbe",
+    "start": 28.02,
+    "end": 28.12
+  },
+  {
+    "word": "absorbe",
+    "start": 28.12,
+    "end": 28.52
+  },
+  {
+    "word": "cáusticos",
+    "start": 28.52,
+    "end": 29.02
+  },
+  {
+    "word": "y",
+    "start": 29.02,
+    "end": 29.24
+  },
+  {
+    "word": "estorba",
+    "start": 29.24,
+    "end": 29.58
+  },
+  {
+    "word": "la",
+    "start": 29.58,
+    "end": 29.68
+  },
+  {
+    "word": "endoscopía",
+    "start": 29.68,
+    "end": 30.26
+  },
+  {
+    "word": "urgente.",
+    "start": 30.26,
+    "end": 30.72
+  },
+  {
+    "word": "Lo",
+    "start": 31.44,
+    "end": 31.7
+  },
+  {
+    "word": "correcto,",
+    "start": 31.7,
+    "end": 32.18
+  },
+  {
+    "word": "lleva",
+    "start": 32.42,
+    "end": 32.52
+  },
+  {
+    "word": "el",
+    "start": 32.52,
+    "end": 32.68
+  },
+  {
+    "word": "envase",
+    "start": 32.68,
+    "end": 32.94
+  },
+  {
+    "word": "para",
+    "start": 32.94,
+    "end": 33.16
+  },
+  {
+    "word": "identificarlo,",
+    "start": 33.16,
+    "end": 33.88
+  },
+  {
+    "word": "vigila",
+    "start": 34.22,
+    "end": 34.52
+  },
+  {
+    "word": "la",
+    "start": 34.52,
+    "end": 34.66
+  },
+  {
+    "word": "vía",
+    "start": 34.66,
+    "end": 34.9
+  },
+  {
+    "word": "aérea",
+    "start": 34.9,
+    "end": 35.24
+  },
+  {
+    "word": "por",
+    "start": 35.24,
+    "end": 35.44
+  },
+  {
+    "word": "edema",
+    "start": 35.44,
+    "end": 35.7
+  },
+  {
+    "word": "y",
+    "start": 35.7,
+    "end": 35.82
+  },
+  {
+    "word": "traslada",
+    "start": 35.82,
+    "end": 36.26
+  },
+  {
+    "word": "de",
+    "start": 36.26,
+    "end": 36.4
+  },
+  {
+    "word": "inmediato.",
+    "start": 36.4,
+    "end": 36.84
+  },
+  {
+    "word": "Evitar",
+    "start": 37.46,
+    "end": 38.04
+  },
+  {
+    "word": "caseros",
+    "start": 38.04,
+    "end": 38.48
+  },
+  {
+    "word": "casero",
+    "start": 38.48,
+    "end": 38.84
+  },
+  {
+    "word": "salva",
+    "start": 38.84,
+    "end": 39.16
+  },
+  {
+    "word": "el",
+    "start": 39.16,
+    "end": 39.26
+  },
+  {
+    "word": "esófago",
+    "start": 39.26,
+    "end": 39.62
+  },
+  {
+    "word": "y",
+    "start": 39.62,
+    "end": 39.8
+  },
+  {
+    "word": "la",
+    "start": 39.8,
+    "end": 39.88
+  },
+  {
+    "word": "vida.",
+    "start": 39.88,
+    "end": 40.06
+  },
+  {
+    "word": "Guarda",
+    "start": 40.92,
+    "end": 41.28
+  },
+  {
+    "word": "este",
+    "start": 41.28,
+    "end": 41.44
+  },
+  {
+    "word": "vídeo",
+    "start": 41.44,
+    "end": 41.72
+  },
+  {
+    "word": "para",
+    "start": 41.72,
+    "end": 41.96
+  },
+  {
+    "word": "tus",
+    "start": 41.96,
+    "end": 42.16
+  },
+  {
+    "word": "guardias,",
+    "start": 42.16,
+    "end": 42.54
+  },
+  {
+    "word": "compártelo",
+    "start": 42.88,
+    "end": 43.36
+  },
+  {
+    "word": "con",
+    "start": 43.36,
+    "end": 43.56
+  },
+  {
+    "word": "familias",
+    "start": 43.56,
+    "end": 44.0
+  },
+  {
+    "word": "y",
+    "start": 44.0,
+    "end": 44.1
+  },
+  {
+    "word": "colegas",
+    "start": 44.1,
+    "end": 44.52
+  },
+  {
+    "word": "y",
+    "start": 44.52,
+    "end": 44.64
+  },
+  {
+    "word": "suscríbete",
+    "start": 44.64,
+    "end": 45.16
+  },
+  {
+    "word": "al",
+    "start": 45.16,
+    "end": 45.28
+  },
+  {
+    "word": "canal.",
+    "start": 45.28,
+    "end": 45.48
+  }
+];
+
+  const CHUNKS = [];
+  let buf = [];
+  for (let i = 0; i < WORDS.length; i++) {
+    const w = WORDS[i];
+    buf.push(w);
+    const endsSentence = /[.?!,:]$/.test(w.word);
+    if (buf.length >= 5 || (endsSentence && buf.length >= 2) || i === WORDS.length - 1) {
+      CHUNKS.push({
+        start: buf[0].start,
+        end: (i === WORDS.length - 1) ? TOTAL_DURATION : WORDS[i + 1].start,
+        words: buf
+      });
+      buf = [];
+    }
+  }
+
+  const canvas = document.getElementById("particles");
+  const ctx = canvas.getContext("2d");
+  const PARTS = Array.from({ length: 28 }, (_, i) => ({
+    x: (i * 193) % 1080,
+    y: (i * 317) % 1920,
+    r: 1.5 + (i % 4),
+    vy: 14 + (i % 5) * 8,
+    alpha: 0.12 + (i % 5) * 0.05
+  }));
+
+  function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+  function seg(t, start, dur) { return clamp((t - start) / dur, 0, 1); }
+
+  function setPoint(id, t, trigger) {
+    const el = document.getElementById(id);
+    const p = seg(t, trigger, 0.28);
+    el.style.opacity = p.toFixed(3);
+    el.style.transform = `translateY(${((1 - p) * 14).toFixed(1)}px)`;
+  }
+
+  function setCardState(el, active, start, end, t) {
+    if (!active) {
+      el.style.opacity = "0";
+      return;
+    }
+    const fIn = seg(t, start, 0.30);
+    const fOut = t > end - 0.30 ? 1 - clamp((t - (end - 0.30)) / 0.30, 0, 1) : 1;
+    el.style.opacity = (fIn * fOut).toFixed(3);
+    el.style.transform = `scale(${(0.96 + 0.04 * fIn).toFixed(4)})`;
+  }
+
+  function renderFrame(t) {
+    ctx.clearRect(0, 0, 1080, 1920);
+    for (const p of PARTS) {
+      const y = (p.y - t * p.vy) % 1920;
+      const py = y < 0 ? y + 1920 : y;
+      ctx.fillStyle = `rgba(148, 163, 184, ${p.alpha})`;
+      ctx.beginPath();
+      ctx.arc(p.x, py, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const pulse = 0.5 + 0.5 * Math.sin(t * 7.5);
+    const redGlow = document.getElementById("red-glow");
+    const greenGlow = document.getElementById("green-glow");
+
+    if (t < 31.44) {
+      redGlow.style.opacity = (0.55 + 0.35 * pulse).toFixed(3);
+      greenGlow.style.opacity = "0.08";
+    } else {
+      redGlow.style.opacity = "0.10";
+      greenGlow.style.opacity = (0.48 + 0.25 * pulse).toFixed(3);
+    }
+
+    // FASE 0: HOOK (0 - 6.76s)
+    const hookLayer = document.getElementById("hook-layer");
+    if (t < 6.76) {
+      const fadeOut = t > 6.42 ? 1 - clamp((t - 6.42) / 0.34, 0, 1) : 1;
+      hookLayer.style.opacity = fadeOut.toFixed(3);
+      hookLayer.style.transform = `scale(${(1 + 0.016 * t).toFixed(4)})`;
+      document.getElementById("chem-tri").setAttribute("stroke-width", (10 + 6 * pulse).toFixed(1));
+      document.getElementById("hook-sub").style.opacity = seg(t, 3.60, 0.35).toFixed(3);
+    } else {
+      hookLayer.style.opacity = "0";
+    }
+
+    // HUD Superior desde 6.76s
+    const topHud = document.getElementById("top-hud");
+    if (t >= 6.76) {
+      const hp = seg(t, 6.76, 0.32);
+      topHud.style.opacity = hp.toFixed(3);
+      topHud.style.transform = `translateY(${((1 - hp) * -12).toFixed(1)}px)`;
+    } else {
+      topHud.style.opacity = "0";
+    }
+
+    document.getElementById("bar-1").style.width = `${(clamp((t - 12.96) / (19.24 - 12.96), 0, 1) * 100).toFixed(1)}%`;
+    document.getElementById("bar-2").style.width = `${(clamp((t - 19.24) / (25.70 - 19.24), 0, 1) * 100).toFixed(1)}%`;
+    document.getElementById("bar-3").style.width = `${(clamp((t - 25.70) / (31.44 - 25.70), 0, 1) * 100).toFixed(1)}%`;
+
+    // Transicion 6.76s - 12.96s
+    const gate = document.getElementById("intro-gate");
+    if (t >= 6.76 && t < 12.96) {
+      const gpIn = seg(t, 6.76, 0.30);
+      const gpOut = t > 12.64 ? 1 - clamp((t - 12.64) / 0.32, 0, 1) : 1;
+      gate.style.opacity = (gpIn * gpOut).toFixed(3);
+      gate.style.transform = `scale(${(0.96 + 0.04 * gpIn).toFixed(4)})`;
+    } else {
+      gate.style.opacity = "0";
+    }
+
+    // Card 1: Prohibido vomito (12.96s - 19.24s)
+    const c1 = document.getElementById("card-1");
+    setCardState(c1, t >= 12.96 && t < 19.24, 12.96, 19.24, t);
+    if (t >= 12.96 && t < 19.24) {
+      setPoint("c1-p1", t, 15.22);
+      setPoint("c1-p2", t, 16.40);
+    }
+
+    // Card 2: Prohibido leche (19.24s - 25.70s)
+    const c2 = document.getElementById("card-2");
+    setCardState(c2, t >= 19.24 && t < 25.70, 19.24, 25.70, t);
+    if (t >= 19.24 && t < 25.70) {
+      setPoint("c2-p1", t, 20.18);
+      setPoint("c2-p2", t, 22.66);
+    }
+
+    // Card 3: Prohibido carbon activado (25.70s - 31.44s)
+    const c3 = document.getElementById("card-3");
+    setCardState(c3, t >= 25.70 && t < 31.44, 25.70, 31.44, t);
+    if (t >= 25.70 && t < 31.44) {
+      setPoint("c3-p1", t, 28.02);
+      setPoint("c3-p2", t, 29.24);
+    }
+
+    // Cierre: Conducta correcta (31.44s - 45.80s)
+    const sumCard = document.getElementById("summary-card");
+    if (t >= 31.44) {
+      const sp = seg(t, 31.44, 0.35);
+      sumCard.style.opacity = sp.toFixed(3);
+      sumCard.style.transform = `scale(${(0.95 + 0.05 * sp).toFixed(4)})`;
+      const rowTimes = [32.42, 34.22, 35.82];
+      ["sum-1", "sum-2", "sum-3"].forEach((id, idx) => {
+        const rp = seg(t, rowTimes[idx], 0.30);
+        const rEl = document.getElementById(id);
+        rEl.style.opacity = rp.toFixed(3);
+        rEl.style.transform = `translateY(${((1 - rp) * 14).toFixed(1)}px)`;
+      });
+    } else {
+      sumCard.style.opacity = "0";
+    }
+
+    // Subtitulos sincronizados
+    const subBox = document.getElementById("subtitle-box");
+    const activeChunk = CHUNKS.find((c) => t >= c.start && t < c.end);
+    if (activeChunk) {
+      subBox.style.display = "flex";
+      subBox.innerHTML = activeChunk.words
+        .map((w) => {
+          const isAct = t >= w.start && t <= w.end + 0.08;
+          return `<span class="sub-word${isAct ? " active" : ""}">${w.word}</span>`;
+        })
+        .join("");
+    } else {
+      subBox.style.display = "none";
+      subBox.innerHTML = "";
+    }
+
+    // CTA ultimos 4 segundos (41.50s - 45.80s)
+    const cta = document.getElementById("cta-banner");
+    if (t >= 41.50) {
+      const cp = seg(t, 41.50, 0.35);
+      cta.style.opacity = cp.toFixed(3);
+      cta.style.transform = `translateY(${((1 - cp) * 14).toFixed(1)}px)`;
+    } else {
+      cta.style.opacity = "0";
+    }
+  }
+
+  let currentTime = 0;
+  let isPaused = true;
+
+  window.__timelines = window.__timelines || {};
+  window.__timelines["root"] = {
+    duration: () => TOTAL_DURATION,
+    totalDuration: () => TOTAL_DURATION,
+    time: (v) => {
+      if (v === undefined) return currentTime;
+      currentTime = clamp(v, 0, TOTAL_DURATION);
+      renderFrame(currentTime);
+      return window.__timelines["root"];
+    },
+    totalTime: (v) => {
+      if (v === undefined) return currentTime;
+      currentTime = clamp(v, 0, TOTAL_DURATION);
+      renderFrame(currentTime);
+      return window.__timelines["root"];
+    },
+    seek: (v) => {
+      currentTime = clamp(v, 0, TOTAL_DURATION);
+      renderFrame(currentTime);
+      return window.__timelines["root"];
+    },
+    progress: (p) => {
+      if (p === undefined) return currentTime / TOTAL_DURATION;
+      currentTime = clamp(p, 0, 1) * TOTAL_DURATION;
+      renderFrame(currentTime);
+      return window.__timelines["root"];
+    },
+    pause: () => { isPaused = true; return window.__timelines["root"]; },
+    paused: () => isPaused,
+    play: () => { isPaused = false; return window.__timelines["root"]; },
+    getChildren: () => [],
+    globalTime: (v) => v !== undefined ? v : currentTime
+  };
+
+  renderFrame(0);
+</script>
+</body>
+</html>

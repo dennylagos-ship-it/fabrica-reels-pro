@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920, initial-scale=1.0" />
+<title>Portada Ingestión de Cáusticos</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1080px;
+    height: 1920px;
+    overflow: hidden;
+    background: #04070f;
+    font-family: 'Segoe UI', 'Inter', system-ui, sans-serif;
+    color: #ffffff;
+  }
+  .canvas {
+    position: relative;
+    width: 1080px;
+    height: 1920px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 240px 80px 300px 80px;
+    background:
+      radial-gradient(circle at 50% 42%, rgba(239, 68, 68, 0.36) 0%, rgba(15, 23, 42, 0.92) 52%, #03050b 100%);
+  }
+  .grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(239, 68, 68, 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(239, 68, 68, 0.05) 1px, transparent 1px);
+    background-size: 54px 54px;
+  }
+  .tag {
+    position: relative;
+    z-index: 2;
+    padding: 12px 32px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.22);
+    border: 2.5px solid #fbbf24;
+    color: #fde68a;
+    font-size: 30px;
+    font-weight: 900;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 36px;
+  }
+  .title {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    font-size: 92px;
+    font-weight: 950;
+    line-height: 1.04;
+    letter-spacing: -1.5px;
+    text-shadow: 0 12px 38px rgba(0, 0, 0, 0.95);
+    margin-bottom: 44px;
+  }
+  .title .accent {
+    display: block;
+    color: #ff4d4f;
+    margin-top: 12px;
+    text-shadow: 0 0 42px rgba(239, 68, 68, 0.72);
+  }
+  .graphic {
+    position: relative;
+    z-index: 2;
+    filter: drop-shadow(0 22px 54px rgba(239, 68, 68, 0.42));
+  }
+</style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="grid"></div>
+    <div class="tag">TOXICOLOGÍA • CÁUSTICOS</div>
+    <div class="title">
+      ¿TOMÓ CLORO?
+      <span class="accent">NO VOMITES NI DES LECHE</span>
+    </div>
+    <div class="graphic">
+      <svg viewBox="0 0 420 380" width="480" height="440">
+        <polygon points="210,32 386,336 34,336" fill="rgba(239,68,68,0.18)" stroke="#ef4444" stroke-width="12" stroke-linejoin="round"/>
+        <path d="M185 135 L235 135 L235 185 L270 265 C275 280 264 295 248 295 L172 295 C156 295 145 280 150 265 L185 185 Z" fill="rgba(239,68,68,0.58)" stroke="#fecaca" stroke-width="6" stroke-linejoin="round"/>
+        <text x="210" y="268" text-anchor="middle" fill="#ffffff" font-size="64" font-weight="950">!</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>
