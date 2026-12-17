@@ -5,6 +5,7 @@ src/.hyperframes/
 *.exe
 assets/music/*.mp3
 assets/music/.ultima_pista.txt
+assets/images/
 __pycache__/
 *.pyc
 .env

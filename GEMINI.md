@@ -16,9 +16,9 @@ Eres un productor de contenido vertical (1080x1920, 60fps). Cuando el usuario te
    - NO reescribas el CSS base, partículas, HUD, subtítulos ni `window.__timelines["root"]`: enlaza `<link rel="stylesheet" href="base.css" />`, `<script src="../output/subs.js"></script>` y `<script src="engine.js"></script>`.
    - En `src/index.html` escribe **solo** el HTML/SVG específico del tema (`#hook-layer`, `#top-hud`, `#stage-area` con `#intro-gate`, `.step-card` y `#summary-card`, `#subtitle-wrap`, `#cta-banner`) y define `window.REEL_CONFIG = { hookEnd, hookSubAt, greenFrom, introGate, cards, summary, ctaStart, onFrame }` usando los timestamps exactos de consola.
    - **Retención (0-3s):** En los primeros 3 segundos muestra únicamente un elemento visual central grande y en movimiento continuo (sin tablas, listas ni múltiples cuadros de texto). Revela cada tarjeta/punto exactamente cuando la voz lo menciona.
-   - **Diseño visual:** Nunca dejes la pantalla estática > 2.5s; prioriza diagramas SVG claros y tipografía grande legible en móvil.
+   - **Diseño visual (Estilo Vector/Stencil Animado):** Nunca dejes la pantalla estática > 2.5s. Usa ilustraciones SVG en **estilo vector/stencil de alto contraste** (contornos gruesos `#04070f`, bloques de color sólido `#f8fafc`, `#ef4444`, `#fbbf24`, `#4ade80`, `#38bdf8`) con piezas animadas a 60fps mediante `onFrame` (flujo sanguíneo, válvulas, receptores, latidos, etc.) y tipografía grande legible en móvil.
 3. **Portada en `src/portada.html` (reutilizando `portada.css`):**
-   - Enlaza `<link rel="stylesheet" href="portada.css" />`, reutiliza el SVG principal del video con un titular gigante de 5 a 7 palabras en zona segura.
+   - Enlaza `<link rel="stylesheet" href="portada.css" />`, reutiliza el SVG vector/stencil principal del video con un titular gigante de 5 a 7 palabras en zona segura.
 4. **Copy y Metadatos (`output/post.txt`):**
    - Genera `output/post.txt` con el formato exacto de la sección 3.
    - **Regla anti-bloqueo YouTube:** PROHIBIDO usar `<`, `>`, `≤` o `≥` en `output/post.txt`. Escribe siempre "menor a", "mayor a", "o más", "o menos".
